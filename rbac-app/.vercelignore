@@ -1,0 +1,10 @@
+**/node_modules
+**/.env
+**/.env.*
+**/*.log
+**/*.archive
+**/*.bson
+screenshots
+postman
+.git
+.openai

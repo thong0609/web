@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -35,6 +35,28 @@ app.use((req, res, next) => {
 
 // Routes
 app.use(express.static(require("path").join(__dirname, "../frontend")));
+let databaseConnection;
+function connectDatabase() {
+  if (mongoose.connection.readyState === 1) return Promise.resolve();
+  if (!databaseConnection) {
+    databaseConnection = mongoose.connect(process.env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000,
+    }).catch((err) => {
+      databaseConnection = undefined;
+      throw err;
+    });
+  }
+  return databaseConnection;
+}
+
+app.use("/api", async (req, res, next) => {
+  try {
+    await connectDatabase();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 app.use("/api/v1", require("./routes/auth")); // /auth/tokens, /me
 app.use("/api/v1/users", require("./routes/users"));
 app.use("/api/v1/roles", require("./routes/roles"));
@@ -69,7 +91,7 @@ const PORT = Number(process.env.PORT || 3001);
 
 async function start() {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
+    await connectDatabase();
     console.log("Connected to MongoDB");
     app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
   } catch (err) {
@@ -78,4 +100,6 @@ async function start() {
   }
 }
 
-start();
+if (require.main === module) start();
+
+module.exports = app;
